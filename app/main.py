@@ -26,9 +26,12 @@ def text_pipeline(request: TextRequest):
     text = request.text.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Please enter some text.")
-    answer = answer_from_text(text)
-    audio = generate_speech(answer)
-    return {"transcript": text, "answer": answer, "audio_url": f"/api/audio/{audio.name}"}
+    try:
+        answer = answer_from_text(text)
+        audio = generate_speech(answer)
+        return {"transcript": text, "answer": answer, "audio_url": f"/api/audio/{audio.name}"}
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI service error: {exc}") from exc
 
 @app.post("/api/voice")
 async def voice_pipeline(audio: UploadFile = File(...)):
@@ -39,10 +42,13 @@ async def voice_pipeline(audio: UploadFile = File(...)):
     temp.parent.mkdir(exist_ok=True)
     try:
         temp.write_bytes(await audio.read())
-        transcript = transcribe_audio(temp)
-        answer = answer_from_text(transcript)
-        output = generate_speech(answer)
-        return {"transcript": transcript, "answer": answer, "audio_url": f"/api/audio/{output.name}"}
+        try:
+            transcript = transcribe_audio(temp)
+            answer = answer_from_text(transcript)
+            output = generate_speech(answer)
+            return {"transcript": transcript, "answer": answer, "audio_url": f"/api/audio/{output.name}"}
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Voice processing failed: {exc}") from exc
     finally:
         temp.unlink(missing_ok=True)
 
@@ -51,4 +57,5 @@ def get_audio(filename: str):
     path = Path("data/audio") / filename
     if not path.exists():
         raise HTTPException(status_code=404, detail="Audio not found.")
-    return FileResponse(path, media_type="audio/mpeg", filename=filename)
+    media_type = "audio/wav" if filename.lower().endswith(".wav") else "audio/mpeg"
+    return FileResponse(path, media_type=media_type, filename=filename)

@@ -14,9 +14,9 @@ pip install -r requirements.txt
 ```
 Copy `.env.example` to `.env` and add your API key, then:
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8001
 ```
-Open http://127.0.0.1:8000
+If port 8000 is already occupied, use 8001 or another free port. Open http://127.0.0.1:8001
 
 ## Docker
 ```bash
